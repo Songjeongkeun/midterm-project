@@ -1,182 +1,111 @@
-# 너의 악성코드가 보여
+<h1 align="center">너의 악성코드가 보여</h1>
 
-Windows PE 파일을 실행하거나 수정하지 않고 정적으로 분석하는 React + FastAPI 웹 애플리케이션이다. PE 구조를 먼저 검증하고, XGBoost 1차 분류와 MalConv2 2차 패밀리 분류를 순서대로 수행한다. 위험 의심 결과에는 악성 유형 안내와 Gemini 기반 AI 전문가 조언을 제공한다.
+<p align="center">
+  <strong>Windows 실행 파일을 정적으로 분석하는 악성코드 탐지 웹 서비스</strong>
+</p>
 
-> 이 프로젝트의 결과는 보안 판단을 돕는 참고 정보이며, 악성 여부·감염 여부를 확정하지 않는다. 파일을 치료·격리·삭제하거나 실행하지 않는다.
+<p align="center">
+  파일이나 폴더를 올리면 악성으로 의심되는 파일을 선별하고 예상 유형과 대응 방법을 알려줍니다.<br>
+  두 모델의 판단이 엇갈린 경우와 유형을 특정하기 어려운 경우를 구분해 보여줍니다.
+</p>
+
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="XGBoost" src="https://img.shields.io/badge/XGBoost-2B6E48?style=flat-square">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
+  <img alt="React" src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="Gemini" src="https://img.shields.io/badge/Gemini-4267C7?style=flat-square&logo=googlegemini&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#시연-화면">시연 화면</a> · <a href="#분석-흐름">분석 흐름</a> · <a href="#모델별-평가-결과">모델별 평가 결과</a> · <a href="#팀원별-역할">팀원별 역할</a>
+</p>
+
+## 시연 화면
+
+| 01. 파일 또는 폴더 선택 | 02. 분석 진행 상황 |
+| :---: | :---: |
+| [![단일 파일과 폴더 중 분석 대상을 선택하는 화면](./docs/screenshots/start.png)](./docs/screenshots/start.png) | [![현재 분석 단계와 처리한 파일 수](./docs/screenshots/progress.png)](./docs/screenshots/progress.png) |
+| **03. 폴더 내 파일별 결과** | **04. 단일 파일 상세 결과** |
+| [![파일별 형식 검증과 두 모델의 분류 결과](./docs/screenshots/folder-results.png)](./docs/screenshots/folder-results.png) | [![한 파일의 PE 검증 결과와 XGBoost 점수, MalConv2 예측 유형](./docs/screenshots/file-result.png)](./docs/screenshots/file-result.png) |
 
 ## 주요 기능
 
-- 단일 Windows PE 파일 또는 폴더 내 다중 파일을 업로드해 탐색 순서대로 분석한다.
-- 확장자가 아닌 `MZ` 서명, PE 오프셋, `PE\0\0` 시그니처, COFF 헤더를 확인해 PE 형식을 검증한다.
-- 비-PE 파일은 `미지원`, 손상되었거나 모델 분석을 끝내지 못한 파일은 `오류`로 분리한다.
-- 1차 XGBoost가 `Normal`, `Suspicious`, `Malware`를 분류한다.
-- `Suspicious` 또는 `Malware` 결과만 2차 MalConv2 패밀리 모델로 전달한다.
-- 2차 최고 클래스가 `benign`이면 `판정 충돌`, 유형을 특정하지 못하면 `분류 불확실`로 표시한다.
-- 폴더 결과는 업로드 순서를 유지하며 정렬·검색·필터·내보내기 기능을 제공하지 않는다.
-- 위험 의심·판정 충돌·분류 불확실 결과에는 서버 제공 대응 안내와 선택 사항인 Gemini AI 전문가 조언을 표시한다.
+- **파일·폴더 분석** · 파일을 실행하지 않고 내부 구조를 확인합니다. 폴더 안에 지원하지 않는 파일이나 손상된 파일이 있어도 나머지 분석은 계속합니다.
+- **결과 비교** · 폴더 목록에서 확인이 필요한 파일을 찾고, 상세 화면에서 1차 모델의 점수와 2차 모델이 예측한 유형을 비교할 수 있습니다.
+- **대응 안내** · 의심 유형별로 주의할 점과 확인할 항목을 제공합니다. 추가 설명이 필요하면 Gemini에 조언을 요청할 수 있습니다.
+
+> 정적 분석만으로 파일의 안전성이나 감염 여부를 확정할 수 없습니다. 이 서비스는 파일을 치료하거나 격리하지 않습니다.
 
 ## 분석 흐름
 
-```text
-파일 또는 폴더 업로드
-        ↓
-PE 헤더 검증
-        ↓
-1차 XGBoost 분류
-        ↓
-Normal ─────────────────────→ Normal 표시
-Suspicious / Malware
-        ↓
-2차 MalConv2 패밀리 분류
-        ↓
-악성 유형 / benign(판정 충돌) / Unknown(분류 불확실)
+```mermaid
+flowchart LR
+    A[파일 형식 확인] -->|유효한 PE| B[XGBoost]
+    B -->|정상 범위| C[분석 종료]
+    B -->|추가 확인 필요| D[MalConv2]
+    D --> E[악성 유형 의심]
+    D --> F[판정 충돌]
+    D --> G[분류 불확실]
 ```
 
-1차 점수의 현재 라우팅 기준은 다음과 같다.
+1차 모델은 Windows 실행 파일 형식인 PE에서 추출한 341개 특징으로 추가 분석이 필요한 파일을 선별합니다. 2차 모델은 선별된 파일의 바이트를 읽고 정상 클래스를 포함한 17개 범주 중 어떤 유형에 가까운지 예측합니다.
 
-| 1차 점수 | 1차 결과 | 2차 모델 실행 |
+## 모델별 평가 결과
+
+### 1차 · XGBoost
+
+PEMML과 BODMAS의 중복 파일과 라벨을 확인한 뒤 학습 207,073건, 검증 25,884건, 테스트 25,884건으로 나눴습니다. 같은 테스트 세트에서 학습 데이터 구성에 따라 2차 분석으로 넘어가는 파일의 비율을 비교했습니다.
+
+| 학습 데이터 | 악성 파일 중 2차로 전달한 비율 | 정상 파일 중 2차로 전달한 비율 |
+| --- | ---: | ---: |
+| PEMML | 99.83% | 1.95% |
+| PEMML + BODMAS | 99.84% | 2.04% |
+
+두 데이터셋을 함께 사용했을 때 악성 파일을 놓치는 비율은 소폭 줄었지만, 정상 파일도 더 많이 2차 분석으로 넘어갔습니다. [학습 및 비교 결과](./stage1/stage1_xgboost_training.ipynb)
+
+### 2차 · MalConv2
+
+BODMAS 테스트 세트 2,125건에서 17개 범주를 분류한 결과, 정확도는 **88.14%**, Macro F1은 **0.8744**였습니다. 두 모델은 서로 다른 과제와 테스트 세트로 평가했으므로 이 수치는 전체 서비스의 탐지 정확도가 아닙니다. [평가 기록](./backend/models/stage2/history.txt#L97) · [분류 목록](./backend/models/stage2/class_mapping.txt)
+
+## 설계 과정에서 고민한 점
+
+### 두 모델의 판단이 다르면 무엇을 보여줄까?
+
+1차 모델이 위험을 의심했는데 2차 모델이 정상으로 분류한 경우에는 **판정 충돌**로 표시합니다. 반면 2차 모델의 신뢰도가 기준에 못 미치면 **분류 불확실**로 표시합니다. 두 경우 모두 특정 악성 유형으로 단정하지 않고, 사용자가 각 단계의 결과를 확인할 수 있게 했습니다.
+
+[판정 로직](./backend/app/services/analysis_service.py#L466) · [상태별 테스트](./backend/tests/test_pe.py#L138)
+
+### 대응 방법을 안내하려면 파일 원본까지 필요할까?
+
+Gemini는 파일을 분류하지 않고 이미 나온 결과를 설명합니다. 조언을 요청할 때는 분류 결과와 점수, 서버에 준비된 유형별 안내만 전달합니다. 파일 원본과 이름, 경로, 파일에서 추출한 문자열은 보내지 않습니다. Gemini를 연결하지 않아도 파일 분석과 기본 안내는 이용할 수 있습니다.
+
+[Gemini에 전달하는 항목](./backend/app/services/gemini_expert_advice_service.py#L68) · [유형별 안내](./backend/app/services/family_guidance_service.py)
+
+## 기술 스택
+
+| 구분 | 기술 | 활용 |
 | --- | --- | --- |
-| 0.10 미만 | `Normal` | 실행하지 않음 |
-| 0.10 이상 0.90 미만 | `Suspicious` | 실행함 |
-| 0.90 이상 | `Malware` | 실행함 |
+| 데이터 처리 | Python, Pandas, NumPy, pefile | 데이터셋 검증과 PE 특징 추출 |
+| 모델 | XGBoost, PyTorch | 1차 위험 선별과 2차 악성코드 유형 분류 |
+| 백엔드 | FastAPI, Pydantic, SSE | 파일 분석 요청 처리, 결과 검증, 진행 상황 실시간 전송 |
+| 프런트엔드 | React, Vite, Tailwind CSS | 파일 선택, 폴더 결과 목록, 파일별 상세 화면 |
+| 대응 안내 | Gemini API | 분류 결과를 바탕으로 확인할 항목과 대응 순서 안내 |
 
-## 프로젝트 구조
+## 팀원별 역할
 
-```text
-midterm-project/
-├── frontend/                              # React + Vite, JavaScript/JSX만 사용
-│   ├── src/
-│   │   ├── App.jsx                        # 화면 상태 전환과 분석 작업 상태 관리
-│   │   ├── api/analysis.js                # FastAPI 요청, SSE 진행률 수신
-│   │   ├── components/                    # 공통 헤더·표·배지·안내 패널
-│   │   └── screens/                       # 시작·진행·단일 결과·폴더 결과·오류 화면
-│   └── public/figma-assets/               # 서비스 로고 등 정적 자산
-├── backend/
-│   ├── app/
-│   │   ├── main.py                        # FastAPI 시작점과 CORS 설정
-│   │   ├── routers/analyze.py             # 분석·유형 안내·AI 조언 API
-│   │   ├── schemas/                       # API 요청·응답 Pydantic 모델
-│   │   ├── services/
-│   │   │   ├── analysis_service.py        # 업로드·순차 분석·작업 메모리 관리
-│   │   │   ├── pe_validator.py            # PE 헤더 검증
-│   │   │   ├── stage1_xgboost_service.py  # 1차 XGBoost 모델 어댑터
-│   │   │   ├── stage2_malconv2_service.py # 2차 MalConv2 모델 어댑터
-│   │   │   ├── family_guidance_service.py # 유형별 서버 제공 대응 안내
-│   │   │   └── gemini_expert_advice_service.py # Gemini AI 조언 생성
-│   │   └── storage/job_store.py           # 세션 동안만 유지하는 작업 저장소
-│   ├── models/                            # 로컬 모델 번들·가중치 위치
-│   ├── tests/                             # PE 검증·모델 흐름 테스트
-│   ├── requirements.txt                   # Python 의존성
-│   └── .env.example                       # Gemini 환경 변수 예시
-└── docs/fastapi-react-design.md           # 초기 설계와 화면 요구사항
-```
+| 팀원 | 주요 기여 |
+| --- | --- |
+| 송정근 | 프로젝트 총괄, 데이터셋 확보·구축, FastAPI 백엔드 개발과 모델 연동 |
+| 김동권 | Figma 화면 설계와 React 프런트엔드 구현 |
+| 심형준 | PE 정적 특징을 활용한 1차 XGBoost 모델 설계 |
+| 양나영 | XGBoost 학습·평가, 분류 기준과 성능 지표 검증 |
+| 이희승 | 원시 바이트를 활용한 2차 MalConv2 모델 설계 |
+| 조주영 | 2차 모델 데이터셋 구성·전처리, 유형 분류 성능 평가와 개선 |
 
-## 실행 방법
+## 관련 문서
 
-### 1. 백엔드 실행
+[실행 방법 및 API](./docs/setup.md) · [모델 파일 구성](./backend/models/README.md) · [1차 모델 학습 가이드](./stage1/STAGE1_README.md)
 
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-백엔드는 `http://127.0.0.1:8000`에서 실행한다. API 문서는 `http://127.0.0.1:8000/docs`에서 확인한다.
-
-### 2. 프런트엔드 실행
-
-새 터미널에서 다음을 실행한다.
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-브라우저에서 `http://localhost:5173`을 연다. 프런트엔드는 기본적으로 `http://127.0.0.1:8000/api/v1`을 호출한다. 다른 백엔드 주소를 쓸 때는 `frontend/.env.local`에 다음처럼 설정한다.
-
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
-```
-
-## 모델 파일 배치
-
-모델 가중치는 용량과 라이선스 문제로 Git에 포함하지 않는다. 다른 컴퓨터에서 실행할 때는 저장소를 내려받은 뒤 아래 파일을 별도로 받아 같은 위치에 넣어야 한다.
-
-```text
-backend/models/
-├── stage1_xgboost_bundle/
-│   ├── xgb_model.json                    # 1차 XGBoost 가중치
-│   ├── feature_names.json                # 341개 특징 순서
-│   ├── xgb_threshold.json                # 1차 분류 임계값
-│   └── stage1/                           # 특징 추출·런타임 코드
-└── stage2/
-    ├── best_model.pth                    # 2차 MalConv2 가중치
-    ├── class_mapping.txt                 # 클래스 번호와 패밀리명
-    ├── config.json                       # 모델 구조 설정
-    ├── threshold.json                    # 2차 패밀리 신뢰도 임계값
-    └── source/                           # MalConv2 추론 구조 코드
-```
-
-`stage1_xgboost_bundle`은 파일 일부만 복사하지 않고 번들 전체를 유지한다. `best_model.pth`가 없으면 2차 분석이 필요한 파일에서 오류가 표시된다. 모델 가중치는 사용자 업로드 파일이 아닌 신뢰할 수 있는 팀 제공본만 사용한다.
-
-## Gemini AI 전문가 조언 설정
-
-Gemini 기능은 선택 사항이다. API 키가 없어도 PE 검증, 1차·2차 모델 분석, 서버 제공 악성 유형 안내는 그대로 동작한다.
-
-```bash
-cd backend
-cp .env.example .env
-```
-
-`backend/.env`에 API 키를 설정한다.
-
-```env
-GEMINI_API_KEY=발급받은_API_키
-GEMINI_MODEL=gemini-flash-lite-latest
-```
-
-- 기본 모델은 짧은 방어 조언에 적합한 `gemini-flash-lite-latest`이다.
-- Gemini에는 원본 PE 바이트, 추출 문자열, 파일명, 상대 경로를 보내지 않는다.
-- 1·2차 분류 결과와 서버 제공 유형 안내만 전달한다.
-- 동일 파일의 조언은 서버 메모리에 캐시하며, **다시 생성**을 누를 때만 새 요청을 보낸다.
-- `.env`는 Git에 포함하지 않는다. API 키는 공유하거나 커밋하지 않는다.
-
-## API 요약
-
-| 메서드 | 경로 | 설명 |
-| --- | --- | --- |
-| `POST` | `/api/v1/analyses/file` | 단일 파일 분석 작업 생성 |
-| `POST` | `/api/v1/analyses/folder` | 다중 파일 폴더 분석 작업 생성 |
-| `GET` | `/api/v1/analyses/{job_id}` | 현재 작업 결과 조회 |
-| `GET` | `/api/v1/analyses/{job_id}/events` | SSE 진행률 이벤트 수신 |
-| `DELETE` | `/api/v1/analyses/{job_id}` | 실행 중인 작업 취소 요청 |
-| `GET` | `/api/v1/analyses/{job_id}/results/{index}/family-guidance` | 서버 제공 유형 안내 조회 |
-| `POST` | `/api/v1/analyses/{job_id}/results/{index}/expert-advice` | Gemini AI 전문가 조언 생성 또는 캐시 조회 |
-
-## 테스트와 빌드
-
-백엔드 테스트는 다음과 같이 실행한다.
-
-```bash
-cd backend
-source .venv/bin/activate
-python -m pytest -q
-```
-
-프런트엔드 프로덕션 빌드는 다음과 같이 확인한다.
-
-```bash
-cd frontend
-npm run build
-```
-
-## 보안 및 데이터 처리 원칙
-
-- 업로드 파일은 분석 중에만 시스템 임시 디렉터리에 보관하고 작업 종료 후 삭제한다.
-- 분석 결과와 Gemini 조언 캐시는 서버 메모리에만 보관하므로 서버 재시작 시 사라진다.
-- 폴더 분석 중 한 파일이 실패해도 나머지 파일 분석은 계속 진행한다.
-- `NaN`, `Infinity`처럼 유효하지 않은 2차 모델 점수는 결과로 노출하지 않고 안전한 오류 상태로 처리한다.
-- 정적 분석 결과만으로 파일의 안전성이나 악성 여부를 확정하지 않는다. 위험 의심 파일은 실행하지 말고 신뢰할 수 있는 보안 도구 또는 보안 담당자와 함께 검토한다.
+실제 분석에 필요한 모델 가중치는 저장소에 포함되어 있지 않습니다.
